@@ -1,0 +1,407 @@
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useMarket } from '../../src/context/MarketContext';
+import { useApp } from '../../src/context/AppContext';
+import { Card } from '../../src/components/ui/Card';
+import { Button } from '../../src/components/ui/Button';
+import { LoadingSpinner } from '../../src/components/ui/LoadingSpinner';
+import { formatPrice, formatPercentage, formatLargeNumber, formatDateTime } from '../../src/utils/format';
+import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from '../../src/constants';
+
+export default function CoinDetailModal() {
+  const { coin: coinId } = useLocalSearchParams<{ coin: string }>();
+  const { coins, fetchCoinDetails, isInWatchlist, addToWatchlist, removeFromWatchlist } = useMarket();
+  const { createPriceAlert } = useApp();
+  const [coinDetails, setCoinDetails] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const coin = coins[coinId!];
+  const inWatchlist = isInWatchlist(coinId!);
+
+  useEffect(() => {
+    loadCoinDetails();
+  }, [coinId]);
+
+  const loadCoinDetails = async () => {
+    if (!coinId) return;
+    
+    setIsLoading(true);
+    try {
+      const details = await fetchCoinDetails(coinId);
+      setCoinDetails(details);
+    } catch (error) {
+      console.error('Error loading coin details:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleWatchlistToggle = () => {
+    if (inWatchlist) {
+      removeFromWatchlist(coinId!);
+    } else {
+      addToWatchlist(coinId!);
+    }
+  };
+
+  const handleCreateAlert = () => {
+    Alert.prompt(
+      'Create Price Alert',
+      `Set an alert for ${coin?.name}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Create',
+          onPress: async (targetPrice) => {
+            if (targetPrice && coin) {
+              const price = parseFloat(targetPrice);
+              if (price > 0) {
+                await createPriceAlert({
+                  userId: 'demo-user',
+                  coinId: coin.id,
+                  symbol: coin.symbol,
+                  name: coin.name,
+                  targetPrice: price,
+                  condition: price > coin.current_price ? 'above' : 'below',
+                  isActive: true,
+                  isTriggered: false,
+                });
+                Alert.alert('Success', 'Price alert created successfully!');
+              }
+            }
+          }
+        }
+      ],
+      'plain-text',
+      coin?.current_price.toString()
+    );
+  };
+
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.backButton}
+        onPress={() => router.back()}
+      >
+        <Ionicons name="arrow-back" size={24} color={COLORS.dark[200]} />
+      </TouchableOpacity>
+      <View style={styles.headerActions}>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={handleWatchlistToggle}
+        >
+          <Ionicons
+            name={inWatchlist ? 'star' : 'star-outline'}
+            size={24}
+            color={inWatchlist ? COLORS.warning : COLORS.dark[400]}
+          />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={handleCreateAlert}
+        >
+          <Ionicons name="notifications" size={24} color={COLORS.dark[400]} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderCoinInfo = () => {
+    if (!coin) return null;
+
+    return (
+      <Card style={styles.coinInfoCard} variant="glass" padding="lg">
+        <View style={styles.coinHeader}>
+          <View style={styles.coinIcon}>
+            <Text style={styles.coinIconText}>
+              {coin.symbol.charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={styles.coinTitleInfo}>
+            <Text style={styles.coinName}>{coin.name}</Text>
+            <Text style={styles.coinSymbol}>{coin.symbol.toUpperCase()}</Text>
+            {coin.market_cap_rank && (
+              <Text style={styles.coinRank}>Rank #{coin.market_cap_rank}</Text>
+            )}
+          </View>
+        </View>
+
+        <Text style={styles.coinPrice}>{formatPrice(coin.current_price)}</Text>
+        
+        <View style={styles.priceChange}>
+          <Text style={[
+            styles.priceChangeText,
+            { color: coin.price_change_percentage_24h >= 0 ? COLORS.success : COLORS.danger }
+          ]}>
+            {formatPercentage(coin.price_change_percentage_24h, 2, 2, true)}
+          </Text>
+          <Text style={[
+            styles.priceChangeValue,
+            { color: coin.price_change_percentage_24h >= 0 ? COLORS.success : COLORS.danger }
+          ]}>
+            {formatPrice(coin.price_change_24h)}
+          </Text>
+        </View>
+      </Card>
+    );
+  };
+
+  const renderStats = () => {
+    if (!coin) return null;
+
+    const stats = [
+      { label: 'Market Cap', value: formatLargeNumber(coin.market_cap) },
+      { label: '24h Volume', value: formatLargeNumber(coin.total_volume) },
+      { label: '24h High', value: formatPrice(coin.high_24h) },
+      { label: '24h Low', value: formatPrice(coin.low_24h) },
+      { label: 'All Time High', value: formatPrice(coin.ath) },
+      { label: 'All Time Low', value: formatPrice(coin.atl) },
+    ];
+
+    return (
+      <Card style={styles.statsCard} padding="lg">
+        <Text style={styles.sectionTitle}>Statistics</Text>
+        <View style={styles.statsGrid}>
+          {stats.map((stat, index) => (
+            <View key={index} style={styles.statItem}>
+              <Text style={styles.statLabel}>{stat.label}</Text>
+              <Text style={styles.statValue}>{stat.value}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+    );
+  };
+
+  const renderActions = () => (
+    <View style={styles.actions}>
+      <Button
+        title="Buy"
+        variant="success"
+        size="lg"
+        onPress={() => {
+          router.back();
+          router.push('/(tabs)/trading');
+        }}
+        icon={<Ionicons name="add" size={20} color="#FFFFFF" />}
+        style={styles.actionButton}
+      />
+      <Button
+        title="Sell"
+        variant="danger"
+        size="lg"
+        onPress={() => {
+          router.back();
+          router.push('/(tabs)/trading');
+        }}
+        icon={<Ionicons name="remove" size={20} color="#FFFFFF" />}
+        style={styles.actionButton}
+      />
+    </View>
+  );
+
+  if (isLoading || !coin) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <LoadingSpinner text="Loading coin details..." />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderHeader()}
+        {renderCoinInfo()}
+
+        <Card style={styles.chartCard} padding="lg">
+          <Text style={styles.sectionTitle}>Price Chart</Text>
+          <View style={styles.chartPlaceholder}>
+            <Ionicons name="trending-up" size={64} color={COLORS.dark[600]} />
+            <Text style={styles.chartPlaceholderText}>
+              Interactive chart coming soon
+            </Text>
+          </View>
+        </Card>
+
+        {renderStats()}
+
+        <Card style={styles.aboutCard} padding="lg">
+          <Text style={styles.sectionTitle}>About {coin.name}</Text>
+          <Text style={styles.aboutText}>
+            {coin.name} ({coin.symbol.toUpperCase()}) is a cryptocurrency that ranks #{coin.market_cap_rank} by market capitalization. 
+            This is a demo environment with live price data from CoinGecko API.
+          </Text>
+        </Card>
+
+        {renderActions()}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.dark[950],
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: SPACING.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.lg,
+  },
+  backButton: {
+    padding: SPACING.sm,
+  },
+  headerActions: {
+    flexDirection: 'row',
+  },
+  headerButton: {
+    padding: SPACING.sm,
+    marginLeft: SPACING.sm,
+  },
+  coinInfoCard: {
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+  },
+  coinHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.lg,
+  },
+  coinIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: COLORS.primary[500],
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: SPACING.lg,
+  },
+  coinIconText: {
+    ...TYPOGRAPHY.xl,
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  coinTitleInfo: {
+    flex: 1,
+  },
+  coinName: {
+    ...TYPOGRAPHY.xl,
+    color: COLORS.dark[50],
+    fontWeight: 'bold',
+    marginBottom: SPACING.xs,
+  },
+  coinSymbol: {
+    ...TYPOGRAPHY.base,
+    color: COLORS.dark[400],
+    marginBottom: SPACING.xs,
+  },
+  coinRank: {
+    ...TYPOGRAPHY.sm,
+    color: COLORS.primary[400],
+    fontWeight: '500',
+  },
+  coinPrice: {
+    ...TYPOGRAPHY['4xl'],
+    color: COLORS.dark[50],
+    fontWeight: 'bold',
+    marginBottom: SPACING.sm,
+  },
+  priceChange: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  priceChangeText: {
+    ...TYPOGRAPHY.lg,
+    fontWeight: '600',
+    marginRight: SPACING.md,
+  },
+  priceChangeValue: {
+    ...TYPOGRAPHY.base,
+    fontWeight: '500',
+  },
+  sectionTitle: {
+    ...TYPOGRAPHY.lg,
+    color: COLORS.dark[50],
+    fontWeight: '600',
+    marginBottom: SPACING.lg,
+  },
+  chartCard: {
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+  },
+  chartPlaceholder: {
+    height: 200,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.dark[800],
+    borderRadius: BORDER_RADIUS.md,
+  },
+  chartPlaceholderText: {
+    ...TYPOGRAPHY.base,
+    color: COLORS.dark[400],
+    marginTop: SPACING.md,
+  },
+  statsCard: {
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  statItem: {
+    width: '50%',
+    marginBottom: SPACING.lg,
+  },
+  statLabel: {
+    ...TYPOGRAPHY.sm,
+    color: COLORS.dark[400],
+    marginBottom: SPACING.xs,
+  },
+  statValue: {
+    ...TYPOGRAPHY.base,
+    color: COLORS.dark[50],
+    fontWeight: '600',
+  },
+  aboutCard: {
+    marginHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
+  },
+  aboutText: {
+    ...TYPOGRAPHY.base,
+    color: COLORS.dark[300],
+    lineHeight: 24,
+  },
+  actions: {
+    flexDirection: 'row',
+    paddingHorizontal: SPACING.lg,
+    gap: SPACING.md,
+  },
+  actionButton: {
+    flex: 1,
+  },
+});

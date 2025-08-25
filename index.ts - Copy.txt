@@ -1,0 +1,425 @@
+// User Types
+export interface User {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  avatar?: string;
+  kycStatus: KYCStatus;
+  securitySettings: SecuritySettings;
+  preferences: UserPreferences;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserPreferences {
+  currency: string;
+  language: string;
+  theme: 'light' | 'dark' | 'system';
+  notifications: NotificationSettings;
+  privacy: PrivacySettings;
+}
+
+export interface SecuritySettings {
+  twoFactorEnabled: boolean;
+  biometricEnabled: boolean;
+  sessionTimeout: number;
+  trustedDevices: string[];
+}
+
+export interface NotificationSettings {
+  priceAlerts: boolean;
+  tradeUpdates: boolean;
+  newsUpdates: boolean;
+  marketUpdates: boolean;
+  securityAlerts: boolean;
+}
+
+export interface PrivacySettings {
+  hideBalance: boolean;
+  shareAnalytics: boolean;
+  showOnlineStatus: boolean;
+}
+
+export type KYCStatus = 'pending' | 'verified' | 'rejected' | 'not_started';
+
+// Market Data Types
+export interface CoinData {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+  current_price: number;
+  market_cap: number;
+  market_cap_rank: number;
+  fully_diluted_valuation?: number;
+  total_volume: number;
+  high_24h: number;
+  low_24h: number;
+  price_change_24h: number;
+  price_change_percentage_24h: number;
+  price_change_percentage_7d?: number;
+  price_change_percentage_30d?: number;
+  market_cap_change_24h: number;
+  market_cap_change_percentage_24h: number;
+  circulating_supply: number;
+  total_supply?: number;
+  max_supply?: number;
+  ath: number;
+  ath_change_percentage: number;
+  ath_date: string;
+  atl: number;
+  atl_change_percentage: number;
+  atl_date: string;
+  roi?: {
+    times: number;
+    currency: string;
+    percentage: number;
+  };
+  last_updated: string;
+  sparkline_in_7d?: {
+    price: number[];
+  };
+}
+
+export interface MarketChart {
+  prices: [number, number][];
+  market_caps: [number, number][];
+  total_volumes: [number, number][];
+}
+
+export interface GlobalMarketData {
+  active_cryptocurrencies: number;
+  upcoming_icos: number;
+  ongoing_icos: number;
+  ended_icos: number;
+  markets: number;
+  total_market_cap: Record<string, number>;
+  total_volume: Record<string, number>;
+  market_cap_percentage: Record<string, number>;
+  market_cap_change_percentage_24h_usd: number;
+  updated_at: number;
+}
+
+// Portfolio Types
+export interface Portfolio {
+  totalValue: number;
+  totalPnL: number;
+  totalPnLPercentage: number;
+  dayChange: number;
+  dayChangePercentage: number;
+  assets: PortfolioAsset[];
+  allocation: AssetAllocation[];
+  performance: PerformanceData[];
+}
+
+export interface PortfolioAsset {
+  coinId: string;
+  symbol: string;
+  name: string;
+  amount: number;
+  averagePrice: number;
+  currentPrice: number;
+  value: number;
+  pnl: number;
+  pnlPercentage: number;
+  allocation: number;
+  lastUpdated: Date;
+}
+
+export interface AssetAllocation {
+  symbol: string;
+  percentage: number;
+  value: number;
+  color: string;
+}
+
+export interface PerformanceData {
+  timestamp: number;
+  value: number;
+  pnl: number;
+  pnlPercentage: number;
+}
+
+// Trading Types
+export type OrderType = 'market' | 'limit' | 'stop_loss';
+export type OrderSide = 'buy' | 'sell';
+export type OrderStatus = 'pending' | 'filled' | 'cancelled' | 'rejected';
+
+export interface Order {
+  id: string;
+  userId: string;
+  coinId: string;
+  symbol: string;
+  type: OrderType;
+  side: OrderSide;
+  amount: number;
+  price?: number;
+  stopPrice?: number;
+  filled: number;
+  remaining: number;
+  status: OrderStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  executedAt?: Date;
+}
+
+export interface Trade {
+  id: string;
+  orderId: string;
+  coinId: string;
+  symbol: string;
+  side: OrderSide;
+  amount: number;
+  price: number;
+  fee: number;
+  total: number;
+  executedAt: Date;
+}
+
+export interface OrderBook {
+  symbol: string;
+  bids: [number, number][]; // [price, amount]
+  asks: [number, number][]; // [price, amount]
+  lastUpdated: Date;
+}
+
+// Transaction Types
+export type TransactionType = 'buy' | 'sell' | 'deposit' | 'withdraw' | 'transfer' | 'reward' | 'fee';
+export type TransactionStatus = 'pending' | 'completed' | 'failed' | 'cancelled';
+
+export interface Transaction {
+  id: string;
+  userId: string;
+  type: TransactionType;
+  coinId?: string;
+  symbol?: string;
+  amount: number;
+  price?: number;
+  fee: number;
+  total: number;
+  status: TransactionStatus;
+  hash?: string;
+  address?: string;
+  memo?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  confirmedAt?: Date;
+}
+
+// Balance Types
+export interface Balance {
+  coinId: string;
+  symbol: string;
+  available: number;
+  locked: number;
+  total: number;
+  usdValue: number;
+  lastUpdated: Date;
+}
+
+// Price Alert Types
+export interface PriceAlert {
+  id: string;
+  userId: string;
+  coinId: string;
+  symbol: string;
+  name: string;
+  targetPrice: number;
+  condition: 'above' | 'below';
+  isActive: boolean;
+  isTriggered: boolean;
+  createdAt: Date;
+  triggeredAt?: Date;
+}
+
+// Watchlist Types
+export interface Watchlist {
+  id: string;
+  userId: string;
+  name: string;
+  coinIds: string[];
+  isDefault: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// News Types
+export interface NewsArticle {
+  id: string;
+  title: string;
+  description: string;
+  content: string;
+  author: string;
+  source: string;
+  url: string;
+  image?: string;
+  publishedAt: Date;
+  tags: string[];
+  sentiment?: 'positive' | 'negative' | 'neutral';
+}
+
+// Notification Types
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: 'price_alert' | 'trade_update' | 'security' | 'news' | 'system';
+  title: string;
+  message: string;
+  data?: Record<string, any>;
+  isRead: boolean;
+  createdAt: Date;
+}
+
+// API Response Types
+export interface ApiResponse<T = any> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: string;
+  errors?: Record<string, string[]>;
+}
+
+export interface PaginatedResponse<T = any> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrevious: boolean;
+  };
+}
+
+// Form Types
+export interface LoginForm {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+export interface SignupForm {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  agreeToTerms: boolean;
+}
+
+export interface TradeForm {
+  coinId: string;
+  orderType: OrderType;
+  side: OrderSide;
+  amount: string;
+  price?: string;
+  stopPrice?: string;
+  total: string;
+}
+
+// App State Types
+export interface AppState {
+  // User & Auth
+  user: User | null;
+  isAuthenticated: boolean;
+  authLoading: boolean;
+  
+  // Market Data
+  marketData: Record<string, CoinData>;
+  globalData: GlobalMarketData | null;
+  marketLoading: boolean;
+  
+  // Portfolio
+  portfolio: Portfolio | null;
+  balances: Record<string, Balance>;
+  portfolioLoading: boolean;
+  
+  // Trading
+  orders: Order[];
+  trades: Trade[];
+  orderBooks: Record<string, OrderBook>;
+  
+  // User Data
+  watchlists: Watchlist[];
+  priceAlerts: PriceAlert[];
+  transactions: Transaction[];
+  notifications: AppNotification[];
+  
+  // App Settings
+  theme: 'light' | 'dark';
+  currency: string;
+  language: string;
+  isOnline: boolean;
+}
+
+// Hook Return Types
+export interface UseMarketDataReturn {
+  coins: CoinData[];
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  searchCoins: (query: string) => CoinData[];
+  getCoin: (id: string) => CoinData | undefined;
+}
+
+export interface UsePortfolioReturn {
+  portfolio: Portfolio | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  addAsset: (coinId: string, amount: number, price: number) => Promise<void>;
+  removeAsset: (coinId: string) => Promise<void>;
+  updateAsset: (coinId: string, amount: number) => Promise<void>;
+}
+
+export interface UseAuthReturn {
+  user: User | null;
+  isAuthenticated: boolean;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (data: SignupForm) => Promise<void>;
+  logout: () => Promise<void>;
+  updateProfile: (data: Partial<User>) => Promise<void>;
+}
+
+// Navigation Types
+export type RootStackParamList = {
+  AuthStack: undefined;
+  MainStack: undefined;
+  CoinDetail: { coinId: string };
+  TradeModal: { coinId: string; side?: OrderSide };
+  DepositModal: { coinId?: string };
+  WithdrawModal: { coinId: string };
+  PriceAlertModal: { coinId?: string };
+};
+
+export type AuthStackParamList = {
+  Onboarding: undefined;
+  Login: undefined;
+  Signup: undefined;
+  ForgotPassword: undefined;
+};
+
+export type MainTabParamList = {
+  Dashboard: undefined;
+  Markets: undefined;
+  Trading: undefined;
+  Wallet: undefined;
+  Profile: undefined;
+};
+
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+  OrderHistory: undefined;
+  Watchlist: undefined;
+  P2PMarket: undefined;
+  Staking: undefined;
+  Referral: undefined;
+  Security: undefined;
+  KYC: undefined;
+  Settings: undefined;
+  Notifications: undefined;
+  Support: undefined;
+};

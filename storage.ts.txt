@@ -1,0 +1,284 @@
+// Secure storage service for the crypto exchange app
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { STORAGE_KEYS } from '../constants';
+
+class StorageService {
+  // Generic storage methods
+  async setItem<T>(key: string, value: T): Promise<void> {
+    try {
+      const serializedValue = JSON.stringify(value);
+      await AsyncStorage.setItem(key, serializedValue);
+    } catch (error) {
+      console.error(`Error storing item with key ${key}:`, error);
+      throw error;
+    }
+  }
+
+  async getItem<T>(key: string): Promise<T | null> {
+    try {
+      const serializedValue = await AsyncStorage.getItem(key);
+      if (serializedValue === null) {
+        return null;
+      }
+      return JSON.parse(serializedValue) as T;
+    } catch (error) {
+      console.error(`Error retrieving item with key ${key}:`, error);
+      return null;
+    }
+  }
+
+  async removeItem(key: string): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(key);
+    } catch (error) {
+      console.error(`Error removing item with key ${key}:`, error);
+      throw error;
+    }
+  }
+
+  async clear(): Promise<void> {
+    try {
+      await AsyncStorage.clear();
+    } catch (error) {
+      console.error('Error clearing storage:', error);
+      throw error;
+    }
+  }
+
+  async getAllKeys(): Promise<string[]> {
+    try {
+      return await AsyncStorage.getAllKeys();
+    } catch (error) {
+      console.error('Error getting all keys:', error);
+      return [];
+    }
+  }
+
+  async multiGet(keys: string[]): Promise<Record<string, any>> {
+    try {
+      const keyValuePairs = await AsyncStorage.multiGet(keys);
+      const result: Record<string, any> = {};
+      
+      keyValuePairs.forEach(([key, value]) => {
+        if (value !== null) {
+          try {
+            result[key] = JSON.parse(value);
+          } catch {
+            result[key] = value;
+          }
+        }
+      });
+      
+      return result;
+    } catch (error) {
+      console.error('Error in multiGet:', error);
+      return {};
+    }
+  }
+
+  async multiSet(keyValuePairs: Array<[string, any]>): Promise<void> {
+    try {
+      const serializedPairs = keyValuePairs.map(([key, value]) => [
+        key,
+        JSON.stringify(value),
+      ]) as Array<[string, string]>;
+      
+      await AsyncStorage.multiSet(serializedPairs);
+    } catch (error) {
+      console.error('Error in multiSet:', error);
+      throw error;
+    }
+  }
+
+  async multiRemove(keys: string[]): Promise<void> {
+    try {
+      await AsyncStorage.multiRemove(keys);
+    } catch (error) {
+      console.error('Error in multiRemove:', error);
+      throw error;
+    }
+  }
+
+  // App-specific storage methods
+  async storeUserToken(token: string): Promise<void> {
+    return this.setItem(STORAGE_KEYS.USER_TOKEN, token);
+  }
+
+  async getUserToken(): Promise<string | null> {
+    return this.getItem<string>(STORAGE_KEYS.USER_TOKEN);
+  }
+
+  async removeUserToken(): Promise<void> {
+    return this.removeItem(STORAGE_KEYS.USER_TOKEN);
+  }
+
+  async storeUserData(userData: any): Promise<void> {
+    return this.setItem(STORAGE_KEYS.USER_DATA, userData);
+  }
+
+  async getUserData(): Promise<any> {
+    return this.getItem(STORAGE_KEYS.USER_DATA);
+  }
+
+  async removeUserData(): Promise<void> {
+    return this.removeItem(STORAGE_KEYS.USER_DATA);
+  }
+
+  async storePortfolio(portfolio: any): Promise<void> {
+    return this.setItem(STORAGE_KEYS.PORTFOLIO, portfolio);
+  }
+
+  async getPortfolio(): Promise<any> {
+    return this.getItem(STORAGE_KEYS.PORTFOLIO);
+  }
+
+  async storeWatchlist(watchlist: string[]): Promise<void> {
+    return this.setItem(STORAGE_KEYS.WATCHLIST, watchlist);
+  }
+
+  async getWatchlist(): Promise<string[]> {
+    return this.getItem<string[]>(STORAGE_KEYS.WATCHLIST) || [];
+  }
+
+  async addToWatchlist(coinId: string): Promise<void> {
+    const currentWatchlist = await this.getWatchlist();
+    if (!currentWatchlist.includes(coinId)) {
+      const updatedWatchlist = [...currentWatchlist, coinId];
+      await this.storeWatchlist(updatedWatchlist);
+    }
+  }
+
+  async removeFromWatchlist(coinId: string): Promise<void> {
+    const currentWatchlist = await this.getWatchlist();
+    const updatedWatchlist = currentWatchlist.filter(id => id !== coinId);
+    await this.storeWatchlist(updatedWatchlist);
+  }
+
+  async storeTheme(theme: 'light' | 'dark'): Promise<void> {
+    return this.setItem(STORAGE_KEYS.THEME, theme);
+  }
+
+  async getTheme(): Promise<'light' | 'dark' | null> {
+    return this.getItem<'light' | 'dark'>(STORAGE_KEYS.THEME);
+  }
+
+  async storeSettings(settings: any): Promise<void> {
+    return this.setItem(STORAGE_KEYS.SETTINGS, settings);
+  }
+
+  async getSettings(): Promise<any> {
+    return this.getItem(STORAGE_KEYS.SETTINGS);
+  }
+
+  async storePriceAlerts(alerts: any[]): Promise<void> {
+    return this.setItem(STORAGE_KEYS.PRICE_ALERTS, alerts);
+  }
+
+  async getPriceAlerts(): Promise<any[]> {
+    return this.getItem<any[]>(STORAGE_KEYS.PRICE_ALERTS) || [];
+  }
+
+  async addPriceAlert(alert: any): Promise<void> {
+    const currentAlerts = await this.getPriceAlerts();
+    const updatedAlerts = [...currentAlerts, alert];
+    await this.storePriceAlerts(updatedAlerts);
+  }
+
+  async removePriceAlert(alertId: string): Promise<void> {
+    const currentAlerts = await this.getPriceAlerts();
+    const updatedAlerts = currentAlerts.filter(alert => alert.id !== alertId);
+    await this.storePriceAlerts(updatedAlerts);
+  }
+
+  async storeTransactions(transactions: any[]): Promise<void> {
+    return this.setItem(STORAGE_KEYS.TRANSACTIONS, transactions);
+  }
+
+  async getTransactions(): Promise<any[]> {
+    return this.getItem<any[]>(STORAGE_KEYS.TRANSACTIONS) || [];
+  }
+
+  async addTransaction(transaction: any): Promise<void> {
+    const currentTransactions = await this.getTransactions();
+    const updatedTransactions = [transaction, ...currentTransactions];
+    await this.storeTransactions(updatedTransactions);
+  }
+
+  // Utility methods
+  async isFirstLaunch(): Promise<boolean> {
+    const hasLaunched = await this.getItem<boolean>('hasLaunched');
+    if (!hasLaunched) {
+      await this.setItem('hasLaunched', true);
+      return true;
+    }
+    return false;
+  }
+
+  async getStorageStats(): Promise<{
+    totalKeys: number;
+    estimatedSize: number;
+    keys: string[];
+  }> {
+    try {
+      const keys = await this.getAllKeys();
+      const appKeys = keys.filter(key => key.startsWith('@tradex_'));
+      
+      // Rough estimate of storage size (not exact)
+      let estimatedSize = 0;
+      for (const key of appKeys) {
+        const value = await AsyncStorage.getItem(key);
+        if (value) {
+          estimatedSize += key.length + value.length;
+        }
+      }
+      
+      return {
+        totalKeys: appKeys.length,
+        estimatedSize,
+        keys: appKeys,
+      };
+    } catch (error) {
+      console.error('Error getting storage stats:', error);
+      return {
+        totalKeys: 0,
+        estimatedSize: 0,
+        keys: [],
+      };
+    }
+  }
+
+  async clearAppData(): Promise<void> {
+    try {
+      const keys = await this.getAllKeys();
+      const appKeys = keys.filter(key => key.startsWith('@tradex_'));
+      await this.multiRemove(appKeys);
+    } catch (error) {
+      console.error('Error clearing app data:', error);
+      throw error;
+    }
+  }
+
+  async exportAppData(): Promise<Record<string, any>> {
+    try {
+      const keys = await this.getAllKeys();
+      const appKeys = keys.filter(key => key.startsWith('@tradex_'));
+      return await this.multiGet(appKeys);
+    } catch (error) {
+      console.error('Error exporting app data:', error);
+      return {};
+    }
+  }
+
+  async importAppData(data: Record<string, any>): Promise<void> {
+    try {
+      const keyValuePairs = Object.entries(data);
+      await this.multiSet(keyValuePairs);
+    } catch (error) {
+      console.error('Error importing app data:', error);
+      throw error;
+    }
+  }
+}
+
+export const storageService = new StorageService();
+export default storageService;

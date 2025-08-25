@@ -1,0 +1,297 @@
+// API service for the crypto exchange app
+import { API_CONFIG } from '../constants';
+import type { CoinData, MarketChart, GlobalMarketData } from '../types';
+
+class ApiService {
+  private baseUrl: string;
+  private timeout: number;
+  private retryAttempts: number;
+
+  constructor() {
+    this.baseUrl = API_CONFIG.COINGECKO_BASE_URL;
+    this.timeout = API_CONFIG.REQUEST_TIMEOUT;
+    this.retryAttempts = API_CONFIG.RETRY_ATTEMPTS;
+  }
+
+  private async fetchWithRetry<T>(
+    url: string,
+    options?: RequestInit,
+    attempt: number = 1
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...options?.headers,
+        },
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data as T;
+    } catch (error) {
+      clearTimeout(timeoutId);
+
+      if (attempt < this.retryAttempts) {
+        console.warn(`API request failed, retrying... (${attempt}/${this.retryAttempts})`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+        return this.fetchWithRetry<T>(url, options, attempt + 1);
+      }
+
+      throw error;
+    }
+  }
+
+  // Market Data Methods
+  async getCoinsMarkets(
+    vsCurrency: string = 'usd',
+    ids?: string[],
+    order: string = 'market_cap_desc',
+    perPage: number = 100,
+    page: number = 1,
+    sparkline: boolean = true,
+    priceChangePercentage: string = '24h,7d,30d'
+  ): Promise<CoinData[]> {
+    const params = new URLSearchParams({
+      vs_currency: vsCurrency,
+      order,
+      per_page: perPage.toString(),
+      page: page.toString(),
+      sparkline: sparkline.toString(),
+      price_change_percentage: priceChangePercentage,
+    });
+
+    if (ids && ids.length > 0) {
+      params.append('ids', ids.join(','));
+    }
+
+    const url = `${this.baseUrl}/coins/markets?${params}`;
+    return this.fetchWithRetry<CoinData[]>(url);
+  }
+
+  async getCoinDetails(
+    id: string,
+    localization: boolean = false,
+    tickers: boolean = false,
+    marketData: boolean = true,
+    communityData: boolean = false,
+    developerData: boolean = false,
+    sparkline: boolean = true
+  ): Promise<any> {
+    const params = new URLSearchParams({
+      localization: localization.toString(),
+      tickers: tickers.toString(),
+      market_data: marketData.toString(),
+      community_data: communityData.toString(),
+      developer_data: developerData.toString(),
+      sparkline: sparkline.toString(),
+    });
+
+    const url = `${this.baseUrl}/coins/${id}?${params}`;
+    return this.fetchWithRetry(url);
+  }
+
+  async getCoinMarketChart(
+    id: string,
+    vsCurrency: string = 'usd',
+    days: string | number = '7',
+    interval?: string
+  ): Promise<MarketChart> {
+    const params = new URLSearchParams({
+      vs_currency: vsCurrency,
+      days: days.toString(),
+    });
+
+    if (interval) {
+      params.append('interval', interval);
+    }
+
+    const url = `${this.baseUrl}/coins/${id}/market_chart?${params}`;
+    return this.fetchWithRetry<MarketChart>(url);
+  }
+
+  async getCoinMarketChartRange(
+    id: string,
+    vsCurrency: string = 'usd',
+    from: number,
+    to: number
+  ): Promise<MarketChart> {
+    const params = new URLSearchParams({
+      vs_currency: vsCurrency,
+      from: from.toString(),
+      to: to.toString(),
+    });
+
+    const url = `${this.baseUrl}/coins/${id}/market_chart/range?${params}`;
+    return this.fetchWithRetry<MarketChart>(url);
+  }
+
+  async getGlobalData(): Promise<GlobalMarketData> {
+    const url = `${this.baseUrl}/global`;
+    const response = await this.fetchWithRetry<{ data: GlobalMarketData }>(url);
+    return response.data;
+  }
+
+  async getTrendingCoins(): Promise<any> {
+    const url = `${this.baseUrl}/search/trending`;
+    return this.fetchWithRetry(url);
+  }
+
+  async searchCoins(query: string): Promise<any> {
+    const params = new URLSearchParams({
+      query,
+    });
+
+    const url = `${this.baseUrl}/search?${params}`;
+    return this.fetchWithRetry(url);
+  }
+
+  async getCoinsList(): Promise<Array<{ id: string; symbol: string; name: string }>> {
+    const url = `${this.baseUrl}/coins/list`;
+    return this.fetchWithRetry(url);
+  }
+
+  async getSupportedVsCurrencies(): Promise<string[]> {
+    const url = `${this.baseUrl}/simple/supported_vs_currencies`;
+    return this.fetchWithRetry(url);
+  }
+
+  async ping(): Promise<{ gecko_says: string }> {
+    const url = `${this.baseUrl}/ping`;
+    return this.fetchWithRetry(url);
+  }
+
+  // Price utilities
+  async getSimplePrice(
+    ids: string[],
+    vsCurrencies: string[] = ['usd'],
+    includeMarketCap: boolean = false,
+    include24hrVol: boolean = false,
+    include24hrChange: boolean = false,
+    includeLastUpdatedAt: boolean = false
+  ): Promise<Record<string, Record<string, number>>> {
+    const params = new URLSearchParams({
+      ids: ids.join(','),
+      vs_currencies: vsCurrencies.join(','),
+      include_market_cap: includeMarketCap.toString(),
+      include_24hr_vol: include24hrVol.toString(),
+      include_24hr_change: include24hrChange.toString(),
+      include_last_updated_at: includeLastUpdatedAt.toString(),
+    });
+
+    const url = `${this.baseUrl}/simple/price?${params}`;
+    return this.fetchWithRetry(url);
+  }
+
+  // Backend API methods
+  private get backendUrl(): string {
+    return API_CONFIG.BACKEND_URL + '/api';
+  }
+
+  async authenticateUser(email: string, password: string): Promise<any> {
+    const url = `${this.backendUrl}/auth/login`;
+    return this.fetchWithRetry(url, {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    });
+  }
+
+  async registerUser(userData: any): Promise<any> {
+    const url = `${this.backendUrl}/auth/register`;
+    return this.fetchWithRetry(url, {
+      method: 'POST',
+      body: JSON.stringify(userData),
+    });
+  }
+
+  async getUserProfile(token: string): Promise<any> {
+    const url = `${this.backendUrl}/user/profile`;
+    return this.fetchWithRetry(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  }
+
+  async updateUserProfile(token: string, userData: any): Promise<any> {
+    const url = `${this.backendUrl}/user/profile`;
+    return this.fetchWithRetry(url, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(userData),
+    });
+  }
+
+  async getUserPortfolio(token: string): Promise<any> {
+    const url = `${this.backendUrl}/portfolio`;
+    return this.fetchWithRetry(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  }
+
+  async createOrder(token: string, orderData: any): Promise<any> {
+    const url = `${this.backendUrl}/orders`;
+    return this.fetchWithRetry(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(orderData),
+    });
+  }
+
+  async getUserOrders(token: string): Promise<any> {
+    const url = `${this.backendUrl}/orders`;
+    return this.fetchWithRetry(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  }
+
+  async getTransactions(token: string): Promise<any> {
+    const url = `${this.backendUrl}/transactions`;
+    return this.fetchWithRetry(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  }
+
+  async createPriceAlert(token: string, alertData: any): Promise<any> {
+    const url = `${this.backendUrl}/alerts`;
+    return this.fetchWithRetry(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(alertData),
+    });
+  }
+
+  async getPriceAlerts(token: string): Promise<any> {
+    const url = `${this.backendUrl}/alerts`;
+    return this.fetchWithRetry(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  }
+}
+
+export const apiService = new ApiService();
+export default apiService;
